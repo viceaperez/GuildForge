@@ -1775,43 +1775,37 @@ local function currentMembers()
   end
   return list
 end
--- Which of prof's candidate recipes (names, and links) a current guildmate lists under another profession: by
--- name, or by link (a detail's, or a recipe ID's for enchants, whose link is its spell). Only the candidates are
--- looked for, so nothing is built for the rest of the guild's recipes on every redraw.
-function GF.otherProfessionHits(prof,names,links)
-  local hitNames,hitLinks={},{}
-  if next(names)==nil then return hitNames,hitLinks end
-  local spells,anySpell={},false
-  for link in pairs(links) do
-    local id=tonumber(link:match('^e(%d+)$') or '')
-    if id then spells[id]=link; anySpell=true end
-  end
-  local anyLink=next(links)~=nil
-  for _,record in pairs(currentMembers()) do
+-- Which of the given recipe spell IDs a current guildmate lists under a profession other than prof. Their lists
+-- arrive as recipe spell IDs; yours through the spells your own scans saved.
+function GF.otherProfessionSpells(prof,spells)
+  local hits={}
+  if next(spells)==nil then return hits end
+  local me=key()
+  for who,record in pairs(currentMembers()) do
     if type(record)=='table' then
-      -- Lists as named here: by name, and by the link of the guildmate's details for that recipe.
-      for other,list in pairs(type(record.recipes)=='table' and record.recipes or {}) do
+      for other,list in pairs(type(record.recipeRaw)=='table' and record.recipeRaw or {}) do
         if other~=prof and type(list)=='table' then
-          local infos=anyLink and recipeInfo and recipeInfo[other]
-          for _,n in ipairs(list) do
-            if names[n] then hitNames[n]=true end
-            local info=infos and infos[n]
-            if type(info)=='table' and info.link and links[info.link] then hitLinks[info.link]=true end
+          for _,token in ipairs(list) do
+            local id=tonumber(token)
+            if id and spells[id] then hits[id]=true end
           end
         end
       end
-      -- Lists as sent: names before 1.3.0, recipe IDs since (an enchant's link is its spell).
-      for other,list in pairs(type(record.recipeRaw)=='table' and record.recipeRaw or {}) do
-        if other~=prof and type(list)=='table' then
-          for _,n in ipairs(list) do
-            if names[n] then hitNames[n]=true end
-            if anySpell then local link=spells[tonumber(n) or 0]; if link then hitLinks[link]=true end end
+      if who==me then
+        for other,list in pairs(type(record.recipes)=='table' and record.recipes or {}) do
+          local infos=other~=prof and recipeInfo and recipeInfo[other]
+          if infos and type(list)=='table' then
+            for _,name in ipairs(list) do
+              local info=infos[name]
+              local id=type(info)=='table' and tonumber(info.spell)
+              if id and spells[id] then hits[id]=true end
+            end
           end
         end
       end
     end
   end
-  return hitNames,hitLinks
+  return hits
 end
 -- Deletes saved records for people who have left the guild.
 function GF.pruneFormerMembers()
@@ -2639,20 +2633,21 @@ function GF.professionData(prof,term)
   -- Recipes seen at trainers (or unlearned on Forever) that nobody in the guild has shared. Trainers in another
   -- language list the same recipe under another name; its link says it's the same one.
   -- A recipe a guildmate lists under another profession was filed here by a misnamed copy (Enchanting saved as
-  -- Tailoring before 1.2.2); it isn't one of this profession's.
-  -- By name, or by link: since 1.3.0 a guildmate's list is named in your language, not the copy's.
+  -- Tailoring before 1.2.2); it isn't one of this profession's. Matched by the recipe's spell (an 'e' link).
   local knownLinks,byLink,unknownNames={},{},{}
   for _,r in ipairs(recipes) do if r.info and r.info.link then knownLinks[r.info.link]=true end end
-  local candidates,candidateLinks={},{}
+  local candidates,spells={},{}
   for name,info in pairs(recipeInfo and recipeInfo[prof] or {}) do
     if not byName[name] and type(info)=='table' and not (info.link and knownLinks[info.link]) then
       candidates[name]=info
-      if info.link then candidateLinks[info.link]=true end
+      local kind,id=splitLink(info.link)
+      if kind=='e' then spells[id]=true end
     end
   end
-  local elsewhere,elsewhereLinks=GF.otherProfessionHits(prof,candidates,candidateLinks)
+  local elsewhere=GF.otherProfessionSpells(prof,spells)
   for name,info in pairs(candidates) do
-    if not elsewhere[name] and not (info.link and elsewhereLinks[info.link]) then
+    local kind,id=splitLink(info.link)
+    if not (kind=='e' and elsewhere[id]) then
       if info.link then
         if not byLink[info.link] then byLink[info.link]={}; unknownNames[#unknownNames+1]=info.link end
         table.insert(byLink[info.link],name)
