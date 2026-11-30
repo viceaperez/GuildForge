@@ -5,7 +5,7 @@ All notable changes to GuildForge are listed here.
 ## [Unreleased]
 
 ### Fixed
-- **Another profession's recipes listed under Not known in guild.** A guildmate's Enchanting list saved as Tailoring (fixed in 1.2.2) left its recipes filed under Tailoring. A recipe a guildmate lists under another profession is no longer shown there; recipes nobody in the guild knows yet still are. **Clear my data** in Settings removes the leftover entries.
+- **Another profession's recipes listed under Not known in guild.** A guildmate's Enchanting list saved as Tailoring (fixed in 1.2.2) left its recipes filed under Tailoring. A recipe someone in the guild knows under another profession (matched by its spell, so in any language) is no longer shown there; recipes nobody in the guild knows yet still are. **Clear my data** in Settings removes the leftover entries.
 
 ## [1.3.4] - 2026-11-29
 

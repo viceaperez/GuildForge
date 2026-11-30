@@ -412,34 +412,35 @@ def test_unknown_sorted_by_skill():
 
 def test_misfiled_recipe_details():
     # Before 1.2.2 a client in another language could save a guildmate's Enchanting list as Tailoring too. The copy
-    # is gone, but its recipe details stayed filed under Tailoring and showed in its Not known in guild.
+    # is gone, but its recipe details stayed filed under Tailoring, in the copy's language, and showed in its Not
+    # known in guild. They're recognised by their spell: a guildmate lists it under Enchanting (lists travel as
+    # recipe spell IDs), or you know it yourself.
     kota, bob = guild_of([('Kota', 'Arkbinky', ['Enchanting', 30, 75], ['Enchant Bracer - Minor Health']),
                           ('Bob', 'Smith', ['Tailoring', 24, 75], ['Bolt of Linen Cloth'])])
-    bob.lua.execute("""local t=GuildForgeDB.recipeInfo.Tailoring
-      t['Enchant Bracer - Minor Health']={reagents={},remote=true}
-      t['Heavy Linen Gloves']={reagents={},remote=true}
-      t['Red Linen Robe']={reagents={},remote=true,source='Trainer'}""")
-    d = bob.lua.globals().GF_TEST_unknown('Tailoring')
-    unknown = [d[i] for i in range(1, len(d) + 1)]
-    check('misfiled: another profession\'s recipe is not in Not known in guild',
-          unknown == ['Heavy Linen Gloves', 'Red Linen Robe'], str(unknown))
-    # Since 1.3.0 the Enchanter's list arrives by ID and is named in Bob's language, while the leftovers kept the
-    # copy's Spanish names: they're recognised by link instead (from Kota's details, or the recipe ID itself).
     bob.lua.execute("""local store; for _,b in pairs(GuildForgeDB.guilds) do store=b end
       for w,r in pairs(store.members) do if w:find('Kota') then
-        r.recipes.Enchanting={'Enchant Bracer - Minor Health','Enchant Cloak - Minor Agility'}
         r.recipeRaw=r.recipeRaw or {}
-        r.recipeRaw.Enchanting={'13419','7779'}
+        r.recipeRaw.Enchanting={'7779'}
       end end
       local ri=GuildForgeDB.recipeInfo
-      ri.Enchanting=ri.Enchanting or {}
-      ri.Enchanting['Enchant Bracer - Minor Health']={link='e7779',remote=true,reagents={}}
       ri.Tailoring['Encantar brazales: salud menor']={link='e7779',remote=true,reagents={}}
       ri.Tailoring['Encantar capa: agilidad menor']={link='e13419',remote=true,reagents={}}
-      ri.Tailoring['Heavy Linen Gloves'].link='i4307'""")
+      ri.Tailoring['Heavy Linen Gloves']={link='i4307',remote=true,reagents={}}
+      ri.Tailoring['Red Linen Robe']={reagents={},remote=true,source='Trainer'}""")
     d = bob.lua.globals().GF_TEST_unknown('Tailoring')
     unknown = [d[i] for i in range(1, len(d) + 1)]
-    check('misfiled: recognised by link when the names differ (1.3.0)',
+    check('misfiled: a recipe a guildmate lists under another profession is not in Not known in guild',
+          unknown == ['Encantar capa: agilidad menor', 'Heavy Linen Gloves', 'Red Linen Robe'], str(unknown))
+    # Bob learns that enchant himself (his own list is matched through his scanned recipe's spell).
+    bob.lua.execute("""SPELL_NAMES[13419]='Enchant Cloak - Minor Agility'
+      local me; for _,b in pairs(GuildForgeDB.guilds) do for w,r in pairs(b.members) do if w:find('Bob') then me=r end end end
+      me.recipes.Enchanting={'Enchant Cloak - Minor Agility'}
+      local ri=GuildForgeDB.recipeInfo
+      ri.Enchanting=ri.Enchanting or {}
+      ri.Enchanting['Enchant Cloak - Minor Agility']={link='e13419',spell=13419,reagents={}}""")
+    d = bob.lua.globals().GF_TEST_unknown('Tailoring')
+    unknown = [d[i] for i in range(1, len(d) + 1)]
+    check('misfiled: one you know yourself under another profession is not listed either',
           unknown == ['Heavy Linen Gloves', 'Red Linen Robe'], str(unknown))
 
 
