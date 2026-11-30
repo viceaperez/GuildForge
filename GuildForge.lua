@@ -150,6 +150,33 @@ function GF.learnProfessionName(english,rank,maximum)
   GF.ownProfessionNames[match]=english
   return true
 end
+-- A profession's name in your language, for display only (saved data and guild messages keep the English key):
+-- its apprentice spell, else the game's name for its skill line, else the name learned from your own skill
+-- lines; the English key when none of those answer.
+GF.professionLabels={}
+function GF.professionLabel(english)
+  if type(english)~='string' then return english end
+  if GF.professionLabels[english] then return GF.professionLabels[english] end
+  local label
+  local spell=GF.PROFESSION_SPELLS[english]
+  if spell then
+    local ok,n=pcall(GF.spellName,spell)
+    if ok and type(n)=='string' and not isSecret(n) and n~='' then label=n end
+  end
+  local T=C_TradeSkillUI
+  if not label and T and T.GetTradeSkillDisplayName then
+    for id,e in pairs(GF.SKILL_LINES) do
+      if e==english then
+        local ok,n=pcall(T.GetTradeSkillDisplayName,id)
+        if ok and type(n)=='string' and not isSecret(n) and n~='' then label=n end
+      end
+    end
+  end
+  if not label then for localName,e in pairs(GF.ownProfessionNames) do if e==english then label=localName; break end end end
+  if not label then return english end
+  GF.professionLabels[english]=label
+  return label
+end
 local QUESTION_ICON='Interface\\Icons\\INV_Misc_QuestionMark'
 -- A white circle (the portrait mask) so vertex colors show true; tinting a dark texture stays dark.
 local DOT_TEXTURE='Interface\\CharacterFrame\\TempPortraitAlphaMask'
@@ -537,13 +564,55 @@ function GF.rawSend(prefix,payload)
   end
   return true,false
 end
+-- One send budget shared by Village Command, GuildForge and GuildHold. The server limits all addon chat a
+-- character sends, not each addon's, so separate budgets added up and set off "The number of messages that can
+-- be sent is limited". Whichever addon loads first makes the budget; the others use it (a newer copy of this
+-- code updates it in place). Quick replies someone is waiting on go first and always have a few messages kept
+-- for them; long syncs take turns, the one that has waited longest going next.
+local function sharedPace()
+  local P=_G.GuildAddonsSendPace
+  if type(P)=='table' and (P.v or 0)>=2 then return P end
+  P=type(P)=='table' and P or {}
+  P.v=2; P.max=9; P.rate=0.95; P.keep=3
+  P.budget=math.min(P.max,P.budget or P.max); P.want=P.want or {}
+  local function refill()
+    local t=GetTime()
+    if P.at then P.budget=math.min(P.max,P.budget+math.max(0,t-P.at)*P.rate) end
+    P.at=t
+    return t
+  end
+  -- who: the addon (or channel) asking. urgent: a short reply someone is waiting for. True means send it now.
+  function P.take(who,urgent)
+    local t=refill()
+    if urgent then
+      if P.budget<1 then return false end
+      P.budget=P.budget-1
+      return true
+    end
+    local mine=P.want[who]
+    if not mine or t-mine.seen>1 then mine={since=t}; P.want[who]=mine end
+    mine.seen=t
+    if P.budget<1+P.keep then return false end
+    for other,w in pairs(P.want) do
+      if other~=who and t-w.seen<=1 and w.since<mine.since then return false end
+    end
+    P.budget=P.budget-1
+    P.want[who]=nil
+    return true
+  end
+  -- The game said "too fast" anyway: everyone waits for the budget to refill.
+  function P.hold() refill(); P.budget=0 end
+  _G.GuildAddonsSendPace=P
+  return P
+end
+GF.pace=sharedPace()
 -- Blizzard gives each channel a burst of 10 messages, refilling at 1 per second. Each channel here keeps a
 -- slightly smaller allowance (8, refilling at 0.9 per second) and only sends while it has some left.
 GF.channels={{prefix=PREFIX,allowance=8},{prefix=RECIPE_PREFIX,allowance=8}}
 function GF.drainChannel(channel,elapsed,canSend)
   channel.allowance=math.min(8,channel.allowance+elapsed*0.9)
   local queue=channel.prefix==PREFIX and GF.profQueue or recipeQueue
-  while canSend and #queue>0 and channel.allowance>=1 do
+  while canSend and #queue>0 and channel.allowance>=1 and GF.pace.take(channel.prefix,channel.prefix==PREFIX) do
     local ok,throttled=GF.rawSend(channel.prefix,queue[1])
     if ok then
       -- Remember when each of our recipe lists finished going out (see queueRecipes).
@@ -554,7 +623,7 @@ function GF.drainChannel(channel,elapsed,canSend)
       if channel.prefix==PREFIX then sent=sent+1 else recipeSent=recipeSent+1 end
     else
       if throttled then
-        channel.allowance=0
+        channel.allowance=0; GF.pace.hold()
       else
         -- A message that keeps failing for another reason is dropped so it can't stall the queue.
         channel.failures=(channel.failures or 0)+1
@@ -1273,7 +1342,7 @@ local function commitScan(prof,recipes,warnFiltered,levels)
     record.recipes[prof]=recipes
     record.recipeUpdated[prof]=now()
     GF.shareChange(prof,old,recipes)
-    log('Scanned '..#recipes..' visible '..prof..' recipes; queued guild sharing.')
+    log('Scanned '..#recipes..' visible '..GF.professionLabel(prof)..' recipes; queued guild sharing.')
   elseif levels and not (record.levelsShared and record.levelsShared[prof]) then
     -- Lists shared before 1.2.0 had no recipe levels; send this one again once so guildmates can sort by level.
     queueRecipes(prof,true)
@@ -2175,32 +2244,6 @@ function GF.recipeDisplay(prof,name)
   if type(spell)=='string' and not isSecret(spell) and spell~='' then return clean(spell) end
   return name
 end
--- A profession's name in your language: its apprentice spell, else the game's name for its skill line ID, else
--- the name learned from your own skill lines; the English key only when none of those answer.
-GF.professionLabels={}
-function GF.professionLabel(english)
-  if type(english)~='string' then return english end
-  if GF.professionLabels[english] then return GF.professionLabels[english] end
-  local label
-  local spell=GF.PROFESSION_SPELLS[english]
-  if spell then
-    local ok,n=pcall(GF.spellName,spell)
-    if ok and type(n)=='string' and not isSecret(n) and n~='' then label=n end
-  end
-  local T=C_TradeSkillUI
-  if not label and T and T.GetTradeSkillDisplayName then
-    for id,e in pairs(GF.SKILL_LINES) do
-      if e==english then
-        local ok,n=pcall(T.GetTradeSkillDisplayName,id)
-        if ok and type(n)=='string' and not isSecret(n) and n~='' then label=n end
-      end
-    end
-  end
-  if not label then for localName,e in pairs(GF.ownProfessionNames) do if e==english then label=localName; break end end end
-  if not label then return english end
-  GF.professionLabels[english]=label
-  return label
-end
 -- prof: when given, the name is shown in your language (see GF.recipeDisplay).
 function GF.recipeLabel(name,info,prof)
   if prof then name=GF.recipeDisplay(prof,name) end
@@ -2271,13 +2314,13 @@ function GF.requestCraft(r,target,fromBank)
     if bags>0 then have[#have+1]=math.min(bags,need)..'/'..need..' '..reagentName(reagent) end
   end
   local tail=#have>0 and (' I have '..table.concat(have,', ')..'.') or ' Happy to bring mats or tip.'
-  if fromBank then tail=' The guild bank is mailing you the materials (Guild Bank Toons craft order).' end
+  if fromBank then tail=' The guild bank is mailing you the materials (GuildHold craft order).' end
   if #message+#tail>250 then tail=fromBank and ' The guild bank is mailing you the mats.' or ' I have some of the mats.' end
   SendChat(message..tail,'WHISPER',nil,target.character)
   log('Whispered '..target.character..' about '..r.name..'.',true)
 end
 
--- Guild Bank Toons (optional addon): shows guild bank stock and asks the bank for missing materials.
+-- GuildHold (optional addon, folder GuildBankToons): shows guild bank stock and asks the bank for missing materials.
 -- Looked up on every use rather than once at login: the bank addon can load late, and a guild gets its
 -- first bank toon mid-session. Everything bank-related hides whenever this returns nil.
 function GF.bankAPI()
@@ -2843,8 +2886,8 @@ end
 function GF.showCrafterTooltip(owner,prof,c)
   GameTooltip:SetOwner(owner,'ANCHOR_RIGHT')
   GameTooltip:AddLine(c.character..(c.isMe and ' (You)' or ''),1,.82,0)
-  prof=GF.professionLabel(prof)
-  GameTooltip:AddLine(c.max>0 and (prof..'  '..c.rank..' / '..c.max..'  ('..GF.rankTitle(c.max)..')') or (prof..'  skill not shared'),1,1,1)
+  local label=GF.professionLabel(prof)
+  GameTooltip:AddLine(c.max>0 and (label..'  '..c.rank..' / '..c.max..'  ('..GF.rankTitle(c.max)..')') or (label..'  skill not shared'),1,1,1)
   GameTooltip:AddLine(c.recipeCount..' recipes shared',.8,.8,.8)
   GameTooltip:AddLine(GF.availabilityText(c),1,1,1)
   GameTooltip:AddLine('Data updated '..GF.updatedLabel(c.updated),.6,.6,.6)
