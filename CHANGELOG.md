@@ -2,6 +2,11 @@
 
 All notable changes to GuildForge are listed here.
 
+## [Unreleased]
+
+### Fixed
+- **Not known in guild showed recipes in the language of whoever shared them.** Recipes nobody in the guild has learned yet are now named in your language, from their item (or enchant), when the game has it.
+
 ## [1.3.4] - 2026-11-29
 
 ### Fixed

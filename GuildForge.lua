@@ -2541,7 +2541,9 @@ function GF.professionData(prof,term)
     local info=recipeInfo[prof][name]
     d.unknownTotal=d.unknownTotal+1
     -- Nobody can share reagents for these, so skip the mat counting and leave them out of "Have mats".
-    local r={name=name,crafters={},info=info}
+    -- Shown under the game's name for its link, in your language: the details may only be saved under the name a
+    -- guildmate's client sent them in.
+    local r={name=GF.linkName(info and info.link) or name,crafters={},info=info}
     if not filter and not matsOnly and GF.recipeMatches(r,prof,term) then d.unknown[#d.unknown+1]=r end
   end
   -- Lowest profession skill first: the skill a recipe needs (trainers), else where it turns gray (Forever's
