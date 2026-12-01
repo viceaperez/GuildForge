@@ -422,18 +422,18 @@ def test_misfiled_recipe_details():
         r.recipeRaw=r.recipeRaw or {}
         r.recipeRaw.Enchanting={'7779'}
       end end
+      SPELL_NAMES[13419]='Enchant Cloak - Minor Agility'
       local ri=GuildForgeDB.recipeInfo
       ri.Tailoring['Encantar brazales: salud menor']={link='e7779',remote=true,reagents={}}
-      ri.Tailoring['Encantar capa: agilidad menor']={link='e13419',remote=true,reagents={}}
+      ri.Tailoring['Enchant Cloak - Minor Agility']={link='e13419',remote=true,reagents={}}
       ri.Tailoring['Heavy Linen Gloves']={link='i4307',remote=true,reagents={}}
       ri.Tailoring['Red Linen Robe']={reagents={},remote=true,source='Trainer'}""")
     d = bob.lua.globals().GF_TEST_unknown('Tailoring')
     unknown = [d[i] for i in range(1, len(d) + 1)]
     check('misfiled: a recipe a guildmate lists under another profession is not in Not known in guild',
-          unknown == ['Encantar capa: agilidad menor', 'Heavy Linen Gloves', 'Red Linen Robe'], str(unknown))
+          unknown == ['Enchant Cloak - Minor Agility', 'Heavy Linen Gloves', 'Red Linen Robe'], str(unknown))
     # Bob learns that enchant himself (his own list is matched through his scanned recipe's spell).
-    bob.lua.execute("""SPELL_NAMES[13419]='Enchant Cloak - Minor Agility'
-      local me; for _,b in pairs(GuildForgeDB.guilds) do for w,r in pairs(b.members) do if w:find('Bob') then me=r end end end
+    bob.lua.execute("""local me; for _,b in pairs(GuildForgeDB.guilds) do for w,r in pairs(b.members) do if w:find('Bob') then me=r end end end
       me.recipes.Enchanting={'Enchant Cloak - Minor Agility'}
       local ri=GuildForgeDB.recipeInfo
       ri.Enchanting=ri.Enchanting or {}
@@ -1108,6 +1108,13 @@ def test_spanish_client():
     except Exception as e:
         unknown = [str(e).splitlines()[0]]
     check('languages: Not known in guild with an item not cached yet', unknown == ['Botas de lino'], str(unknown))
+    # A trainer recipe saved only under its Spanish name, for an item the game has: listed in your language.
+    bob.lua.execute("""local t=GuildForgeDB.recipeInfo.Tailoring
+      t['Botas de lino']=nil; t['Linen Boots']=nil
+      t['Gorro de lino']={link='i9999',source='Trainer',remote=true,reagents={}}""")
+    unknown = list(bob.lua.globals().GF_TEST_unknown('Tailoring').values())
+    check('languages: Not known in guild names a recipe saved in another language in yours',
+          unknown == ['Linen Hood'], str(unknown))
     # A request in English for a recipe Pablo knows in Spanish: he's told he can make it.
     bob.lua.eval("GF_NS.postRequest('Tailoring','Bolt of Linen Cloth',2)")
     run([pablo, bob], steps=60)

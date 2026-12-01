@@ -5,11 +5,12 @@ All notable changes to GuildForge are listed here.
 ## [Unreleased]
 
 ### Fixed
+- **Not known in guild showed recipes in the language of whoever shared them.** Recipes nobody in the guild has learned yet are now named in your language, from their item (or enchant), when the game has it.
 - **Guild news showed recipes in the language of whoever shared them**, and could call a recipe "first in the guild" only because its name was in another language. News now keeps each recipe by its spell ID once known and shows it in your language, including lines already saved; "first in the guild" is checked against the name it has on your client.
 - **Another profession's recipes listed under Not known in guild.** A guildmate's Enchanting list saved as Tailoring (fixed in 1.2.2) left its recipes filed under Tailoring. A recipe someone in the guild knows under another profession (matched by its spell, so in any language) is no longer shown there; recipes nobody in the guild knows yet still are. **Clear my data** in Settings removes the leftover entries.
 
 ### Changed
-- **Recipe names show in your language everywhere.** Recipe names in lists, requests, cooldowns, the shopping list, item tooltips and news use the recipe's spell when any guildmate shared it. Search matches both, and a request posted in another language now counts as one you can make. Trainer recipes nobody in the guild knows stay in the language of whoever saw them, since no spell ID comes with them.
+- **Recipe names show in your language everywhere.** Recipe names in lists, requests, cooldowns, the shopping list, item tooltips and news use the recipe's spell when any guildmate shared it. Search matches both, and a request posted in another language now counts as one you can make.
 
 ## [1.3.4] - 2026-11-29
 
