@@ -1169,6 +1169,37 @@ def test_mixed_versions(old_source):
     check('mixed 1.3.0 and 1.2.3: a change reaches the older version', bob.members().get('Kota') == (1, 21), str(bob.members().get('Kota')))
 
 
+def test_id_helpers():
+    # GetItemInfo is read when the addon loads, so it's mocked in setup.
+    p = Player('Arcbinky', ['Cooking', 60, 75], [],
+               setup="function GetItemInfo(id) if id==2840 then return 'Copper Bar' end end")
+    p.lua.execute("""
+      SPELL_NAMES[2657]='Smelt Copper'
+      SECRET={}
+      function issecretvalue(v) return v==SECRET end
+      TOOLTIPS={[1]={id=2657,type=0},[2]={},[3]={id=SECRET},[4]=SECRET,[5]={id=0}}
+      function GF_TEST_trainerSpells(n)
+        local out={} for i=1,n do out[i]=tostring(GF_NS.trainerSpell(i)) end return table.concat(out,',') end""")
+    trainer = p.lua.eval('GF_TEST_trainerSpells')
+    check('id helpers: no trainer spell without the tooltip API', trainer(1) == 'nil', trainer(1))
+    p.lua.execute("C_TooltipInfo={GetTrainerService=function(i) if i==6 then error('no row') end return TOOLTIPS[i] end}")
+    got = trainer(6)
+    check('id helpers: trainer rows give their spell; missing, secret, zero and failing rows give nil',
+          got == '2657,nil,nil,nil,nil,nil', got)
+    name = p.lua.eval('function(...) return GF_NS.recipeName(...) end')
+    cases = [
+        ((2657, 'i2840', 'Fundir cobre'), 'Smelt Copper', 'the spell names it, not the item it makes'),
+        ((None, 'i2840', 'Barra de cobre'), 'Copper Bar', 'without a spell, the item names it'),
+        ((None, 'i1', 'Gorro de lino'), 'Gorro de lino', 'an item not cached yet keeps the saved name'),
+        ((None, None, None), None, 'nothing known gives nil'),
+    ]
+    for args, want, label in cases:
+        got = name(*args)
+        check('id helpers: ' + label, got == want, repr(got))
+    secret = p.lua.eval('function() return GF_NS.recipeName(SECRET,"i2840","Saved") end')()
+    check('id helpers: a secret spell falls back to the item', secret == 'Copper Bar', repr(secret))
+
+
 if __name__ == '__main__':
     test_load('GuildForge')
     test_load('GuildCraft')
@@ -1200,6 +1231,7 @@ if __name__ == '__main__':
     test_request_board()
     test_spanish_client()
     test_profession_names()
+    test_id_helpers()
     old = old_source()
     if old:
         test_id_sync(old)

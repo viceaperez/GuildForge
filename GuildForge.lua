@@ -1272,6 +1272,14 @@ function GF.linkName(link)
   if kind=='e' then name=GF.spellName(tonumber(id)) elseif GetItemInfo then name=GetItemInfo(tonumber(id)) end
   if type(name)=='string' and not isSecret(name) and name~='' then return clean(name) end
 end
+-- A recipe's name in this client's language: from its spell first (the spell is the recipe, so "Smelt Copper"
+-- stays "Smelt Copper"), else from its link (the item, or the enchant), else fallback (the name it was saved under).
+function GF.recipeName(spell,link,fallback)
+  local id=not isSecret(spell) and tonumber(spell)
+  local name=id and id>0 and GF.spellName(id)
+  if type(name)=='string' and not isSecret(name) and name~='' then return clean(name) end
+  return GF.linkName(link) or fallback
+end
 -- Of several names for one recipe (shared in different languages), the one to show here: the game's name for
 -- it in your language, else the first alphabetically. preferred (your own recipes) wins over both.
 function GF.pickName(names,link,preferred)
@@ -1536,6 +1544,18 @@ function GF.purgeRankUpgrades()
       if type(info)=='table' and info.source and GF.isRankUpgrade(name,prof) then list[name]=nil end
     end
   end
+end
+-- The spell trainer row i teaches, from Forever's tooltip data, or nil where the client doesn't say (Classic Era's
+-- trainer functions give only the name and the item). Secret values count as unknown.
+function GF.trainerSpell(i)
+  local get=C_TooltipInfo and C_TooltipInfo.GetTrainerService
+  if type(get)~='function' then return nil end
+  local ok,data=pcall(get,i)
+  if not ok or type(data)~='table' or isSecret(data) then return nil end
+  local id=data.id
+  if isSecret(id) then return nil end
+  id=tonumber(id)
+  return id and id>0 and id or nil
 end
 function GF.scanTrainer()
   if not (GetNumTrainerServices and GetTrainerServiceInfo) then return end
