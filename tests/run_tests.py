@@ -1279,6 +1279,51 @@ def test_filters():
     check('filters: Online only and A to Z', ok, 'ticked=%s | %s | %s | %s' % (ticked, everyone, only, az))
 
 
+BOP_SETUP = r"""
+BIND={['Azure Silk Hood']=1,['Brown Linen Robe']=1,['White Bandit Mask']=1,['Woolen Cape']=2,['Gray Woolen Robe']=2}
+LOADING={}
+local base=GetItemInfo
+function GetItemInfo(id)
+  local n=base(id)
+  if not n or LOADING[n] then return nil end
+  return n,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,BIND[n] or 0
+end"""
+
+
+def test_hide_bop():
+    # Hide BoP leaves out recipes whose item binds when picked up, in the list and in Not known in guild. An item
+    # whose data hasn't loaded stays until it loads; enchants and Bind on Equip items always stay.
+    kota, bob = guild_of([('Kota', 'Arkbinky', ['Tailoring', 120, 150], ['Woolen Cape', 'Bolt of Linen Cloth']),
+                          ('Bob', 'Smith', ['Tailoring', 120, 150], ['Azure Silk Hood', 'Brown Linen Robe'])],
+                         setup=BOP_SETUP)
+    k = kota.lua.globals()
+    kota.lua.execute("""for _,n in ipairs({'White Bandit Mask','Gray Woolen Robe'}) do
+        local id=MOCK_ITEM(n); ITEM_NAMES[id]=n
+        GuildForgeDB.recipeInfo.Tailoring['i'..id]={source='Trainer',link='i'..id,req=100,remote=true}
+      end
+      LOADING['Brown Linen Robe']=true""")
+
+    def shown():
+        return kota.lua.execute("""local d=GF_NS.professionData('Tailoring',''); local r,u={},{}
+          for _,x in ipairs(d.fr) do r[#r+1]=x.name end for _,x in ipairs(d.unknown) do u[#u+1]=x.name end
+          table.sort(r); table.sort(u); return table.concat(r,',')..' / '..table.concat(u,',')""")
+    everyone = shown()
+    k.GF_TEST_tab('Tailoring')
+    ticked = k.GF_TEST_checkbox('binds when picked up')
+    hidden = shown()
+    kota.lua.execute("LOADING={}")
+    kota.fire('GET_ITEM_INFO_RECEIVED')
+    loaded = shown()
+    kota.lua.execute("GuildForgeDB.ui.hideBoP=false")
+    off = shown()
+    ok = ticked and k.GuildForgeDB.ui.hideBoP is not None \
+        and everyone == 'Azure Silk Hood,Bolt of Linen Cloth,Brown Linen Robe,Woolen Cape / Gray Woolen Robe,White Bandit Mask' \
+        and hidden == 'Bolt of Linen Cloth,Brown Linen Robe,Woolen Cape / Gray Woolen Robe' \
+        and loaded == 'Bolt of Linen Cloth,Woolen Cape / Gray Woolen Robe' \
+        and off == everyone
+    check('filters: Hide BoP', ok, 'ticked=%s | %s | %s | %s | %s' % (ticked, everyone, hidden, loaded, off))
+
+
 LOCALES_DIR = os.path.join(HERE, '..', 'Locales')
 HELP_WORDS = ('sync', 'push', 'settings', 'home', 'requests', 'clear', 'minimap', 'who', 'status', 'debug', 'log', 'welcome')
 
@@ -1493,6 +1538,7 @@ if __name__ == '__main__':
     test_spanish_client()
     test_profession_names()
     test_filters()
+    test_hide_bop()
     test_welcome()
     test_translations()
     old = old_source()

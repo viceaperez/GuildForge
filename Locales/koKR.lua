@@ -219,6 +219,8 @@ GF.addStrings{
 ["Only show recipes you have the reagents for in your bags"]="가방에 재료가 있는 제조법만 표시",
 ["Online only"]="접속자만",
 ["Only show crafters who are online, and recipes one of them (or you) can make right now"]="접속 중인 제작자와, 그중 누군가(또는 내가) 지금 만들 수 있는 제조법만 표시",
+["Hide BoP"]="획귀 숨김",
+["Hide recipes whose item binds when picked up: only the one who crafts it can use it"]="획득 시 귀속되는 아이템을 만드는 제조법 숨기기: 만든 사람만 사용할 수 있습니다",
 ["Recipe order"]="제조법 순서",
 ["A to Z. Click to sort by skill level instead."]="가나다순. 클릭하면 숙련도순으로 정렬합니다.",
 ["By skill level, lowest first. Click to sort A to Z instead."]="숙련도 낮은 순. 클릭하면 가나다순으로 정렬합니다.",

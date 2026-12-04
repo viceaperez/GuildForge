@@ -219,6 +219,8 @@ GF.addStrings{
 ["Only show recipes you have the reagents for in your bags"]="只顯示背包中材料齊全的配方",
 ["Online only"]="僅線上",
 ["Only show crafters who are online, and recipes one of them (or you) can make right now"]="只顯示線上的製作者，以及其中有人（或你）現在能製作的配方",
+["Hide BoP"]="隱藏拾綁",
+["Hide recipes whose item binds when picked up: only the one who crafts it can use it"]="隱藏製作拾取後綁定物品的配方：只有製作者本人能使用",
 ["Recipe order"]="配方排序",
 ["A to Z. Click to sort by skill level instead."]="依名稱排序。點擊改為依技能等級排序。",
 ["By skill level, lowest first. Click to sort A to Z instead."]="依技能等級，由低到高。點擊改為依名稱排序。",

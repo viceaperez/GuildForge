@@ -220,6 +220,8 @@ GF.addStrings{
 ["Only show recipes you have the reagents for in your bags"]="Показывать только рецепты, для которых в сумках есть реагенты",
 ["Online only"]="В сети",
 ["Only show crafters who are online, and recipes one of them (or you) can make right now"]="Показывать только мастеров в сети и рецепты, которые кто-то из них (или вы) может сделать сейчас",
+["Hide BoP"]="Скрыть БоП",
+["Hide recipes whose item binds when picked up: only the one who crafts it can use it"]="Скрыть рецепты, предмет которых становится персональным при получении: пользоваться им может только тот, кто его сделал",
 ["Recipe order"]="Порядок рецептов",
 ["A to Z. Click to sort by skill level instead."]="От А до Я. Нажмите, чтобы сортировать по уровню навыка.",
 ["By skill level, lowest first. Click to sort A to Z instead."]="По уровню навыка, от низкого. Нажмите, чтобы сортировать от А до Я.",

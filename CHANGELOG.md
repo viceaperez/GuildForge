@@ -2,6 +2,11 @@
 
 All notable changes to GuildForge are listed here.
 
+## [Unreleased]
+
+### Added
+- **Hide BoP.** A new checkbox next to Have mats and Online only hides recipes whose item binds when picked up, since only the one who crafts it can use it. It applies to Not known in guild too. Enchants and Bind on Equip items always show.
+
 ## [1.4.1] - 2026-12-01
 
 ### Fixed

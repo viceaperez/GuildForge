@@ -219,6 +219,8 @@ GF.addStrings{
 ["Only show recipes you have the reagents for in your bags"]="N'afficher que les recettes dont vous avez les composants dans vos sacs",
 ["Online only"]="En ligne",
 ["Only show crafters who are online, and recipes one of them (or you) can make right now"]="N'afficher que les artisans en ligne, et les recettes que l'un d'eux (ou vous) peut fabriquer maintenant",
+["Hide BoP"]="Masquer LqR",
+["Hide recipes whose item binds when picked up: only the one who crafts it can use it"]="Masquer les recettes dont l'objet est lié quand ramassé : seul celui qui le fabrique peut l'utiliser",
 ["Recipe order"]="Ordre des recettes",
 ["A to Z. Click to sort by skill level instead."]="De A à Z. Cliquez pour trier par niveau de compétence.",
 ["By skill level, lowest first. Click to sort A to Z instead."]="Par niveau de compétence, du plus bas au plus haut. Cliquez pour trier de A à Z.",

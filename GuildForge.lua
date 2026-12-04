@@ -2095,6 +2095,19 @@ local function splitLink(link)
   local kind,id=link:match('^([ie])(%d+)$')
   return kind,tonumber(id)
 end
+-- Whether a recipe makes an item that binds when picked up, so only its crafter could use it (Hide BoP). An item
+-- whose data hasn't loaded yet counts as not, until GET_ITEM_INFO_RECEIVED redraws; a bind type never changes.
+GF.bopCache={}
+function GF.makesBoP(info)
+  local kind,id=splitLink(info and info.link)
+  if kind~='i' or not id then return false end
+  local known=GF.bopCache[id]
+  if known~=nil then return known end
+  local bind=GetItemInfo and select(14,GetItemInfo(id))
+  if isSecret(bind) or type(bind)~='number' then GF.namesPending=true; return false end
+  GF.bopCache[id]=bind==1
+  return bind==1
+end
 local function itemIcon(id)
   if not id then return nil end
   if GetItemIcon then return GetItemIcon(id) end
@@ -2456,7 +2469,7 @@ function GF.professionData(prof,term)
   local crafters,recipes,byKey=GF.gather(prof)
   local filter=selectedCrafter[prof]
   local ui=GuildForgeDB and GuildForgeDB.ui or {}
-  local matsOnly,onlineOnly=ui.matsOnly,ui.onlineOnly
+  local matsOnly,onlineOnly,hideBoP=ui.matsOnly,ui.onlineOnly,ui.hideBoP
   local d={crafters=crafters,recipes=recipes,crafterCount=#crafters,recipeCount=#recipes,fc={},fr={},unknown={},unknownTotal=0,ready=0,filter=filter}
   for _,c in ipairs(crafters) do
     if (term=='' or found(prof,term) or found(GF.professionLabel(prof),term) or found(c.character,term)) and (c.online or not onlineOnly) then
@@ -2474,7 +2487,8 @@ function GF.professionData(prof,term)
     -- Online only: someone online (you included) can make it right now.
     local byOnline=not onlineOnly
     if onlineOnly then for _,c in ipairs(r.crafters) do if c.online then byOnline=true; break end end end
-    if byFilter and byOnline and GF.recipeMatches(r,prof,term) and (not matsOnly or (r.times or 0)>0) then d.fr[#d.fr+1]=r end
+    if byFilter and byOnline and GF.recipeMatches(r,prof,term) and (not matsOnly or (r.times or 0)>0)
+      and not (hideBoP and GF.makesBoP(r.info)) then d.fr[#d.fr+1]=r end
   end
   -- Recipes seen at trainers (or unlearned on Forever) that nobody in the guild has shared. A trainer names a
   -- recipe by its item and a profession window by its spell, so recipes that make an item someone in the guild
@@ -2496,9 +2510,11 @@ function GF.professionData(prof,term)
   for _,tok in pairs(byLink) do
     local info=recipeInfo[prof][tok]
     d.unknownTotal=d.unknownTotal+1
-    -- Nobody can share reagents for these, so skip the mat counting and leave them out of the filters.
+    -- Nobody can share reagents for these, so skip the mat counting and leave them out of the filters (Hide BoP
+    -- still applies: it's about the item, not who has it).
     local r={key=tok,name=GF.recipeName(prof,tok),crafters={},info=info}
-    if not filter and not matsOnly and not onlineOnly and GF.recipeMatches(r,prof,term) then d.unknown[#d.unknown+1]=r end
+    if not filter and not matsOnly and not onlineOnly and GF.recipeMatches(r,prof,term)
+      and not (hideBoP and GF.makesBoP(info)) then d.unknown[#d.unknown+1]=r end
   end
   if ui.sortAZ then
     table.sort(d.fr,byName)
@@ -3638,8 +3654,18 @@ local function makeWindow()
   onlineCheck:SetChecked(GuildForgeDB.ui.onlineOnly)
   local onlineLabel=f:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
   onlineLabel:SetPoint('LEFT',onlineCheck,'RIGHT',0,1); onlineLabel:SetText(T('Online only'))
-  -- Room for the two filters right of the search box, however long their labels are in this language.
-  local filters=8+24+(matsLabel:GetStringWidth() or 0)+6+24+(onlineLabel:GetStringWidth() or 0)+20
+  local bopCheck=CreateFrame('CheckButton',nil,f,'UICheckButtonTemplate')
+  bopCheck:SetSize(24,24); bopCheck:SetPoint('LEFT',onlineLabel,'RIGHT',6,-1)
+  bopCheck:SetChecked(GuildForgeDB.ui.hideBoP)
+  local bopLabel=f:CreateFontString(nil,'OVERLAY','GameFontHighlightSmall')
+  bopLabel:SetPoint('LEFT',bopCheck,'RIGHT',0,1); bopLabel:SetText(T('Hide BoP'))
+  bopCheck:SetScript('OnClick',function(self) releaseSearchFocus(); GuildForgeDB.ui.hideBoP=self:GetChecked() and true or false; update() end)
+  bopCheck:SetScript('OnEnter',function(self)
+    GameTooltip:SetOwner(self,'ANCHOR_RIGHT'); GameTooltip:AddLine(T('Hide recipes whose item binds when picked up: only the one who crafts it can use it'),1,1,1,true); GameTooltip:Show()
+  end)
+  bopCheck:SetScript('OnLeave',GameTooltip_Hide)
+  -- Room for the three filters right of the search box, however long their labels are in this language.
+  local filters=8+24+(matsLabel:GetStringWidth() or 0)+6+24+(onlineLabel:GetStringWidth() or 0)+6+24+(bopLabel:GetStringWidth() or 0)+20
   searchBox:SetPoint('TOPRIGHT',-math.max(238,math.floor(filters)),-37)
   onlineCheck:SetScript('OnClick',function(self) releaseSearchFocus(); GuildForgeDB.ui.onlineOnly=self:GetChecked() and true or false; update() end)
   onlineCheck:SetScript('OnEnter',function(self)
